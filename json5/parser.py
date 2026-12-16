@@ -1623,14 +1623,16 @@ class Parser:
         self._push('hex_literal')
         self._seq(
             [
-                self._hex_literal__s0_,
+                lambda: self._bind(self._hex_literal__s0_l_, 'p'),
                 self._hex_literal__s1_,
-                lambda: self._succeed('0x' + self._join('', self._get('hs'))),
+                lambda: self._succeed(
+                    self._get('p') + self._join('', self._get('hs'))
+                ),
             ]
         )
         self._pop('hex_literal')
 
-    def _hex_literal__s0_(self):
+    def _hex_literal__s0_l_(self):
         self._choose([lambda: self._str('0x'), lambda: self._str('0X')])
 
     def _hex_literal__s1_(self):

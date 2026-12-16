@@ -140,7 +140,7 @@ digit          = '0'..'9'
 
 nonzerodigit   = '1'..'9'
 
-hex_literal    = ('0x' | '0X') hex+:hs               -> '0x' + join('', hs)
+hex_literal    = ('0x' | '0X'):p hex+:hs             -> p + join('', hs)
 
 hex            = 'a'..'f' | 'A'..'F' | digit
 

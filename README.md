@@ -279,6 +279,9 @@ to activate it.
       including Python 3.15's built-in `frozendict`; add
       `use_duck_typing=True` to retain structural mapping and sequence
       detection.
+    * Add `as_json=True` to `dump()`, `dumps()`, and `JSON5Encoder` for
+      guaranteed RFC 8259-compliant JSON output, and route `--as-json` in
+      `json5.tool` through it.
 
 * v0.17.3 (2026-10-09)
     * Bump the indirect dependency on `urllib3` to 2.8.0 to pick up a

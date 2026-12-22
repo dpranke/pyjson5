@@ -60,11 +60,6 @@ def main(argv=None, host=None):
         except ValueError:
             pass
 
-    if args.as_json:
-        args.quote_keys = True
-        args.trailing_commas = False
-        args.quote_style = json5.QuoteStyle.ALWAYS_DOUBLE.value
-
     try:
         obj = json5.loads(inp, strict=args.strict)
     except ValueError as error:
@@ -78,7 +73,7 @@ def main(argv=None, host=None):
             quote_keys=args.quote_keys,
             trailing_commas=args.trailing_commas,
             quote_style=QUOTE_STYLES[args.quote_style],
-            allow_nan=not args.as_json,
+            as_json=args.as_json,
         )
     except ValueError as error:
         host.print(str(error), file=host.stderr)

@@ -642,6 +642,15 @@ class TestDump(unittest.TestCase):
         json5.dump(bytearray(b'hi'), output, use_duck_typing=True)
         self.assertEqual('[104, 105]', output.getvalue())
 
+    def test_as_json(self):
+        output = io.StringIO()
+        json5.dump({'foo': [1, 2]}, output, indent=2, as_json=True)
+        self.assertEqual(
+            '{\n  "foo": [\n    1,\n    2\n  ]\n}', output.getvalue()
+        )
+        with self.assertRaises(ValueError):
+            json5.dump(float('nan'), io.StringIO(), as_json=True)
+
 
 class TestDumps(unittest.TestCase):
     maxDiff = None
@@ -1160,6 +1169,67 @@ class TestDumps(unittest.TestCase):
     def test_quote_keys(self):
         self.assertEqual(
             json5.dumps({'foo': 1}, quote_keys=True), '{"foo": 1}'
+        )
+
+    def test_as_json(self):
+        obj = {
+            'foo': [1, 2.5, True, None, '\0\v"a\'b'],
+            'bar': {'baz': 'quux'},
+        }
+        encoded = json5.dumps(obj, indent=2, as_json=True)
+        self.assertEqual(
+            encoded,
+            '{\n'
+            '  "foo": [\n'
+            '    1,\n'
+            '    2.5,\n'
+            '    true,\n'
+            '    null,\n'
+            '    "\\u0000\\u000b\\"a\'b"\n'
+            '  ],\n'
+            '  "bar": {\n'
+            '    "baz": "quux"\n'
+            '  }\n'
+            '}',
+        )
+        self.assertEqual(json.loads(encoded), obj)
+
+        # as_json=True overrides conflicting formatting and allow_nan kwargs.
+        for quote_style in json5.QuoteStyle:
+            with self.subTest(quote_style=quote_style):
+                override = json5.dumps(
+                    {'a': 'b"c\'d', 'e': [1, 2]},
+                    indent=2,
+                    quote_keys=False,
+                    trailing_commas=True,
+                    allow_nan=True,
+                    quote_style=quote_style,
+                    as_json=True,
+                )
+                self.assertEqual(
+                    override,
+                    '{\n  "a": "b\\"c\'d",\n  "e": [\n    1,\n    2\n  ]\n}',
+                )
+                self.assertEqual(
+                    json.loads(override), {'a': 'b"c\'d', 'e': [1, 2]}
+                )
+
+        for nonfinite in (float('inf'), float('-inf'), float('nan')):
+            for val in (nonfinite, {nonfinite: 1}):
+                with self.subTest(val=val), self.assertRaises(ValueError):
+                    json5.dumps(val, as_json=True)
+
+        encoder = json5.JSON5Encoder(
+            indent=2,
+            quote_keys=False,
+            trailing_commas=True,
+            allow_nan=True,
+            quote_style=json5.QuoteStyle.ALWAYS_SINGLE,
+            as_json=True,
+        )
+        self.assertEqual(
+            encoder.encode({'foo': 'bar'}, set(), 0, as_key=False),
+            '{\n  "foo": "bar"\n}',
         )
 
     def test_strings_containing_backslashes_and_quotes(self):

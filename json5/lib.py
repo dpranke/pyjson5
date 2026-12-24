@@ -191,7 +191,7 @@ def load(
 
 
 def loads(
-    s: Union[str, bytes],
+    s: Union[str, bytes, bytearray],
     *,
     encoding: Optional[str] = None,
     cls: Any = None,
@@ -263,7 +263,7 @@ def loads(
 
 
 def parse(
-    s: Union[str, bytes],
+    s: Union[str, bytes, bytearray],
     *,
     encoding: Optional[str] = None,
     cls: Any = None,
@@ -342,9 +342,14 @@ def parse(
     """
     assert cls is None, 'Custom decoders are not supported'
 
-    if isinstance(s, bytes):
+    if isinstance(s, (bytes, bytearray)):
         encoding = encoding or 'utf-8'
-        s = s.decode(encoding)
+        s = bytes(s).decode(encoding)
+    elif not isinstance(s, str):
+        raise TypeError(
+            'the JSON5 object must be str, bytes or bytearray, '
+            f'not {type(s).__name__}'
+        )
 
     if not s:
         return None, 'Empty strings are not legal JSON5', 0

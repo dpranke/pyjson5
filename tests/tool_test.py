@@ -148,6 +148,16 @@ class ToolTest(unittest.TestCase):
             ['--as-json', '-c', '"\\0\\v"'],
             out='"\\u0000\\u000b"\n',
         )
+        self.check(
+            [
+                '--as-json',
+                '--no-quote-keys',
+                '-c',
+                '{foo: 1}',
+            ],
+            returncode=1,
+            err='as_json=True conflicts with quote_keys=False\n',
+        )
 
     def test_as_json_nonfinite(self):
         self.check(

@@ -461,16 +461,16 @@ def dump(
     skipkeys: bool = False,
     ensure_ascii: bool = True,
     check_circular: bool = True,
-    allow_nan: bool = True,
+    allow_nan: Optional[bool] = None,
     cls: Optional[Type['JSON5Encoder']] = None,
     indent: Optional[Union[int, str]] = None,
     separators: Optional[Tuple[str, str]] = None,
     default: Optional[Callable[[Any], Any]] = None,
     sort_keys: bool = False,
-    quote_keys: bool = False,
-    trailing_commas: bool = True,
+    quote_keys: Optional[bool] = None,
+    trailing_commas: Optional[bool] = None,
     allow_duplicate_keys: bool = True,
-    quote_style: QuoteStyle = QuoteStyle.ALWAYS_DOUBLE,
+    quote_style: Optional[QuoteStyle] = None,
     use_duck_typing: bool = False,
     as_json: bool = False,
     **kw,
@@ -484,7 +484,7 @@ def dump(
     matches JSON's general formatting (quoting all keys and omitting
     trailing commas), though non-finite floats are still allowed unless
     ``allow_nan=False`` or ``as_json=True`` is passed. Pass
-    ``as_json=True`` for guaranteed RFC 8259-compliant JSON output.
+    ``as_json=True`` for JSON-compliant output.
     """
 
     fp.write(
@@ -516,16 +516,16 @@ def dumps(
     skipkeys: bool = False,
     ensure_ascii: bool = True,
     check_circular: bool = True,
-    allow_nan: bool = True,
+    allow_nan: Optional[bool] = None,
     cls: Optional[Type['JSON5Encoder']] = None,
     indent: Optional[Union[int, str]] = None,
     separators: Optional[Tuple[str, str]] = None,
     default: Optional[Callable[[Any], Any]] = None,
     sort_keys: bool = False,
-    quote_keys: bool = False,
-    trailing_commas: bool = True,
+    quote_keys: Optional[bool] = None,
+    trailing_commas: Optional[bool] = None,
     allow_duplicate_keys: bool = True,
-    quote_style: QuoteStyle = QuoteStyle.ALWAYS_DOUBLE,
+    quote_style: Optional[QuoteStyle] = None,
     use_duck_typing: bool = False,
     as_json: bool = False,
     **kw: Any,
@@ -572,10 +572,10 @@ def dumps(
 
       *`quote_style` was added in version 0.10.0*.
 
-    - If `as_json` is true, output is guaranteed to be RFC 8259-compliant
-      JSON: it sets `quote_keys=True`, `trailing_commas=False`,
-      `allow_nan=False`, and `quote_style=QuoteStyle.ALWAYS_DOUBLE`,
-      overriding any conflicting values passed for those arguments.
+    - If `as_json` is true, you get JSON-compliant output: `quote_keys`
+      defaults to True, `trailing_commas` and `allow_nan` default to
+      False, and `quote_style` must be `QuoteStyle.ALWAYS_DOUBLE`.
+      Passing a conflicting value for any of these raises a `ValueError`.
 
     Other keyword arguments are allowed and will be passed to the
     encoder so custom encoders can get them, but otherwise they will
@@ -615,7 +615,7 @@ def dumps(
     matches JSON's general formatting (quoting all keys and omitting trailing
     commas), though non-finite floats are still allowed unless
     ``allow_nan=False`` or ``as_json=True`` is passed. Pass ``as_json=True``
-    for guaranteed RFC 8259-compliant JSON output.
+    for JSON-compliant output.
     """
 
     cls = cls or JSON5Encoder
@@ -646,15 +646,15 @@ class JSON5Encoder:
         skipkeys: bool = False,
         ensure_ascii: bool = True,
         check_circular: bool = True,
-        allow_nan: bool = True,
+        allow_nan: Optional[bool] = None,
         indent: Optional[Union[int, str]] = None,
         separators: Optional[Tuple[str, str]] = None,
         default: Optional[Callable[[Any], Any]] = None,
         sort_keys: bool = False,
-        quote_keys: bool = False,
-        trailing_commas: bool = True,
+        quote_keys: Optional[bool] = None,
+        trailing_commas: Optional[bool] = None,
         allow_duplicate_keys: bool = True,
-        quote_style: QuoteStyle = QuoteStyle.ALWAYS_DOUBLE,
+        quote_style: Optional[QuoteStyle] = None,
         use_duck_typing: bool = False,
         as_json: bool = False,
         **kw,
@@ -666,16 +666,33 @@ class JSON5Encoder:
         # some level of backwards- and forwards-compatibility.
         del kw
 
+        if quote_style is None:
+            quote_style = QuoteStyle.ALWAYS_DOUBLE
         if not isinstance(quote_style, QuoteStyle):
             raise TypeError(
                 'quote_style argument must be a json5.QuoteStyle value'
             )
 
         if as_json:
-            allow_nan = False
-            quote_keys = True
-            trailing_commas = False
-            quote_style = QuoteStyle.ALWAYS_DOUBLE
+            if allow_nan:
+                raise ValueError('as_json=True conflicts with allow_nan=True')
+            if quote_keys is not None and not quote_keys:
+                raise ValueError(
+                    'as_json=True conflicts with quote_keys=False'
+                )
+            if trailing_commas:
+                raise ValueError(
+                    'as_json=True conflicts with trailing_commas=True'
+                )
+            if quote_style != QuoteStyle.ALWAYS_DOUBLE:
+                raise ValueError(f'as_json=True conflicts with {quote_style}')
+
+        if allow_nan is None:
+            allow_nan = not as_json
+        if quote_keys is None:
+            quote_keys = as_json
+        if trailing_commas is None:
+            trailing_commas = not as_json
 
         self.skipkeys = skipkeys
         self.ensure_ascii = ensure_ascii

@@ -1194,43 +1194,36 @@ class TestDumps(unittest.TestCase):
         )
         self.assertEqual(json.loads(encoded), obj)
 
-        # as_json=True overrides conflicting formatting and allow_nan kwargs.
-        for quote_style in json5.QuoteStyle:
-            with self.subTest(quote_style=quote_style):
-                override = json5.dumps(
-                    {'a': 'b"c\'d', 'e': [1, 2]},
-                    indent=2,
-                    quote_keys=False,
-                    trailing_commas=True,
-                    allow_nan=True,
-                    quote_style=quote_style,
-                    as_json=True,
-                )
-                self.assertEqual(
-                    override,
-                    '{\n  "a": "b\\"c\'d",\n  "e": [\n    1,\n    2\n  ]\n}',
-                )
-                self.assertEqual(
-                    json.loads(override), {'a': 'b"c\'d', 'e': [1, 2]}
-                )
+        # Values that agree with as_json=True are accepted.
+        self.assertEqual(
+            json5.dumps(
+                obj,
+                indent=2,
+                quote_keys=True,
+                trailing_commas=False,
+                allow_nan=False,
+                quote_style=json5.QuoteStyle.ALWAYS_DOUBLE,
+                as_json=True,
+            ),
+            encoded,
+        )
 
         for nonfinite in (float('inf'), float('-inf'), float('nan')):
             for val in (nonfinite, {nonfinite: 1}):
                 with self.subTest(val=val), self.assertRaises(ValueError):
                     json5.dumps(val, as_json=True)
 
-        encoder = json5.JSON5Encoder(
-            indent=2,
-            quote_keys=False,
-            trailing_commas=True,
-            allow_nan=True,
-            quote_style=json5.QuoteStyle.ALWAYS_SINGLE,
-            as_json=True,
-        )
-        self.assertEqual(
-            encoder.encode({'foo': 'bar'}, set(), 0, as_key=False),
-            '{\n  "foo": "bar"\n}',
-        )
+    def test_as_json_rejects_conflicting_values(self):
+        for kwargs in (
+            {'allow_nan': True},
+            {'quote_keys': False},
+            {'trailing_commas': True},
+            {'quote_style': json5.QuoteStyle.PREFER_DOUBLE},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(
+                ValueError, 'as_json=True'
+            ):
+                json5.dumps({'foo': 1}, as_json=True, **kwargs)
 
     def test_strings_containing_backslashes_and_quotes(self):
         # Understanding how things are escaped in test of JSON5 strings

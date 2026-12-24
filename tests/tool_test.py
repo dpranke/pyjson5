@@ -152,12 +152,11 @@ class ToolTest(unittest.TestCase):
             [
                 '--as-json',
                 '--no-quote-keys',
-                '--trailing-commas',
-                '--quote-style=always_single',
                 '-c',
-                "{foo: 'bar'}",
+                '{foo: 1}',
             ],
-            out='{\n    "foo": "bar"\n}\n',
+            returncode=1,
+            err='as_json=True conflicts with quote_keys=False\n',
         )
 
     def test_as_json_nonfinite(self):

@@ -189,12 +189,11 @@ class TestLoads(unittest.TestCase):
         self.assertEqual(json5.loads(bytearray(b'{a: 1}')), {'a': 1})
         self.assertEqual(json5.parse(bytearray(b'1')), (1, None, 1))
         for source in (['1'], ('1',), None, 123, memoryview(b'1')):
-            with self.subTest(source=source):
-                with self.assertRaisesRegex(
-                    TypeError,
-                    'the JSON5 object must be str, bytes or bytearray',
-                ):
-                    json5.loads(source)
+            with self.subTest(source=source), self.assertRaisesRegex(
+                TypeError,
+                'the JSON5 object must be str, bytes or bytearray',
+            ):
+                json5.loads(source)
 
     def test_numbers(self):
         # decimal literals

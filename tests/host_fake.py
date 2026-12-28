@@ -101,7 +101,12 @@ class FakeHost:
         return self._read(comps)
 
     def _read(self, comps):
-        return self.files[self.abspath(*comps)]
+        try:
+            return self.files[self.abspath(*comps)]
+        except KeyError:
+            raise FileNotFoundError(
+                2, 'No such file or directory', self.join(*comps)
+            ) from None
 
     def remove(self, *comps):
         path = self.abspath(*comps)

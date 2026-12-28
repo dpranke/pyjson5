@@ -45,12 +45,16 @@ def main(argv=None, host=None):
         host.print(__version__)
         return 0
 
-    if args.cmd is not None:
-        inp = args.cmd
-    elif args.file == '-':
-        inp = host.stdin.read()
-    else:
-        inp = host.read_text_file(args.file)
+    try:
+        if args.cmd is not None:
+            inp = args.cmd
+        elif args.file == '-':
+            inp = host.stdin.read()
+        else:
+            inp = host.read_text_file(args.file)
+    except (OSError, UnicodeDecodeError) as error:
+        host.print(str(error), file=host.stderr)
+        return 1
 
     if args.indent == 'None':
         args.indent = None

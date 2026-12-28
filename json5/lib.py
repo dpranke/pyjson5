@@ -461,17 +461,18 @@ def dump(
     skipkeys: bool = False,
     ensure_ascii: bool = True,
     check_circular: bool = True,
-    allow_nan: bool = True,
+    allow_nan: Optional[bool] = None,
     cls: Optional[Type['JSON5Encoder']] = None,
     indent: Optional[Union[int, str]] = None,
     separators: Optional[Tuple[str, str]] = None,
     default: Optional[Callable[[Any], Any]] = None,
     sort_keys: bool = False,
-    quote_keys: bool = False,
-    trailing_commas: bool = True,
+    quote_keys: Optional[bool] = None,
+    trailing_commas: Optional[bool] = None,
     allow_duplicate_keys: bool = True,
-    quote_style: QuoteStyle = QuoteStyle.ALWAYS_DOUBLE,
+    quote_style: Optional[QuoteStyle] = None,
     use_duck_typing: bool = False,
+    as_json: bool = False,
     **kw,
 ):
     """Serialize ``obj`` to a JSON5-formatted stream to ``fp``,
@@ -479,9 +480,11 @@ def dump(
 
     Supports the same arguments as ``dumps()``, below.
 
-    Calling ``dump(obj, fp, quote_keys=True, trailing_commas=False, \
-                   allow_duplicate_keys=True)``
-    should produce exactly the same output as ``json.dump(obj, fp).``
+    Calling ``dump(obj, fp, quote_keys=True, trailing_commas=False)``
+    matches JSON's general formatting (quoting all keys and omitting
+    trailing commas), though non-finite floats are still allowed unless
+    ``allow_nan=False`` or ``as_json=True`` is passed. Pass
+    ``as_json=True`` for JSON-compliant output.
     """
 
     fp.write(
@@ -501,6 +504,7 @@ def dump(
             allow_duplicate_keys=allow_duplicate_keys,
             quote_style=quote_style,
             use_duck_typing=use_duck_typing,
+            as_json=as_json,
             **kw,
         )
     )
@@ -512,17 +516,18 @@ def dumps(
     skipkeys: bool = False,
     ensure_ascii: bool = True,
     check_circular: bool = True,
-    allow_nan: bool = True,
+    allow_nan: Optional[bool] = None,
     cls: Optional[Type['JSON5Encoder']] = None,
     indent: Optional[Union[int, str]] = None,
     separators: Optional[Tuple[str, str]] = None,
     default: Optional[Callable[[Any], Any]] = None,
     sort_keys: bool = False,
-    quote_keys: bool = False,
-    trailing_commas: bool = True,
+    quote_keys: Optional[bool] = None,
+    trailing_commas: Optional[bool] = None,
     allow_duplicate_keys: bool = True,
-    quote_style: QuoteStyle = QuoteStyle.ALWAYS_DOUBLE,
+    quote_style: Optional[QuoteStyle] = None,
     use_duck_typing: bool = False,
+    as_json: bool = False,
     **kw: Any,
 ):
     """Serialize ``obj`` to a JSON5-formatted string.
@@ -567,6 +572,11 @@ def dumps(
 
       *`quote_style` was added in version 0.10.0*.
 
+    - If `as_json` is true, you get JSON-compliant output: `quote_keys`
+      defaults to True, `trailing_commas` and `allow_nan` default to
+      False, and `quote_style` must be `QuoteStyle.ALWAYS_DOUBLE`.
+      Passing a conflicting value for any of these raises a `ValueError`.
+
     Other keyword arguments are allowed and will be passed to the
     encoder so custom encoders can get them, but otherwise they will
     be ignored in an attempt to provide some amount of forward-compatibility.
@@ -601,9 +611,11 @@ def dumps(
 
     ```
 
-    *Note:* calling ``dumps(obj, quote_keys=True, trailing_commas=False, \
-                            allow_duplicate_keys=True)``
-    should produce exactly the same output as ``json.dumps(obj).``
+    *Note:* calling ``dumps(obj, quote_keys=True, trailing_commas=False)``
+    matches JSON's general formatting (quoting all keys and omitting trailing
+    commas), though non-finite floats are still allowed unless
+    ``allow_nan=False`` or ``as_json=True`` is passed. Pass ``as_json=True``
+    for JSON-compliant output.
     """
 
     cls = cls or JSON5Encoder
@@ -621,6 +633,7 @@ def dumps(
         allow_duplicate_keys=allow_duplicate_keys,
         quote_style=quote_style,
         use_duck_typing=use_duck_typing,
+        as_json=as_json,
         **kw,
     )
     return enc.encode(obj, seen=set(), level=0, as_key=False)
@@ -633,16 +646,17 @@ class JSON5Encoder:
         skipkeys: bool = False,
         ensure_ascii: bool = True,
         check_circular: bool = True,
-        allow_nan: bool = True,
+        allow_nan: Optional[bool] = None,
         indent: Optional[Union[int, str]] = None,
         separators: Optional[Tuple[str, str]] = None,
         default: Optional[Callable[[Any], Any]] = None,
         sort_keys: bool = False,
-        quote_keys: bool = False,
-        trailing_commas: bool = True,
+        quote_keys: Optional[bool] = None,
+        trailing_commas: Optional[bool] = None,
         allow_duplicate_keys: bool = True,
-        quote_style: QuoteStyle = QuoteStyle.ALWAYS_DOUBLE,
+        quote_style: Optional[QuoteStyle] = None,
         use_duck_typing: bool = False,
+        as_json: bool = False,
         **kw,
     ):
         """Provides a class that may be overridden to customize the behavior
@@ -651,6 +665,34 @@ class JSON5Encoder:
         # Ignore unrecognized keyword arguments in the hope of providing
         # some level of backwards- and forwards-compatibility.
         del kw
+
+        if quote_style is None:
+            quote_style = QuoteStyle.ALWAYS_DOUBLE
+        if not isinstance(quote_style, QuoteStyle):
+            raise TypeError(
+                'quote_style argument must be a json5.QuoteStyle value'
+            )
+
+        if as_json:
+            if allow_nan:
+                raise ValueError('as_json=True conflicts with allow_nan=True')
+            if quote_keys is not None and not quote_keys:
+                raise ValueError(
+                    'as_json=True conflicts with quote_keys=False'
+                )
+            if trailing_commas:
+                raise ValueError(
+                    'as_json=True conflicts with trailing_commas=True'
+                )
+            if quote_style != QuoteStyle.ALWAYS_DOUBLE:
+                raise ValueError(f'as_json=True conflicts with {quote_style}')
+
+        if allow_nan is None:
+            allow_nan = not as_json
+        if quote_keys is None:
+            quote_keys = as_json
+        if trailing_commas is None:
+            trailing_commas = not as_json
 
         self.skipkeys = skipkeys
         self.ensure_ascii = ensure_ascii
@@ -666,13 +708,9 @@ class JSON5Encoder:
         self.quote_keys = quote_keys
         self.trailing_commas = trailing_commas
         self.allow_duplicate_keys = allow_duplicate_keys
-
-        if not isinstance(quote_style, QuoteStyle):
-            raise TypeError(
-                'quote_style argument must be a json5.QuoteStyle value'
-            )
         self.quote_style = quote_style
         self.use_duck_typing = use_duck_typing
+        self.as_json = as_json
 
     def default(self, obj: Any) -> Any:
         """Provides a last-ditch option to encode a value that the encoder

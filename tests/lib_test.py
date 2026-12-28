@@ -642,6 +642,15 @@ class TestDump(unittest.TestCase):
         json5.dump(bytearray(b'hi'), output, use_duck_typing=True)
         self.assertEqual('[104, 105]', output.getvalue())
 
+    def test_as_json(self):
+        output = io.StringIO()
+        json5.dump({'foo': [1, 2]}, output, indent=2, as_json=True)
+        self.assertEqual(
+            '{\n  "foo": [\n    1,\n    2\n  ]\n}', output.getvalue()
+        )
+        with self.assertRaises(ValueError):
+            json5.dump(float('nan'), io.StringIO(), as_json=True)
+
 
 class TestDumps(unittest.TestCase):
     maxDiff = None
@@ -1161,6 +1170,60 @@ class TestDumps(unittest.TestCase):
         self.assertEqual(
             json5.dumps({'foo': 1}, quote_keys=True), '{"foo": 1}'
         )
+
+    def test_as_json(self):
+        obj = {
+            'foo': [1, 2.5, True, None, '\0\v"a\'b'],
+            'bar': {'baz': 'quux'},
+        }
+        encoded = json5.dumps(obj, indent=2, as_json=True)
+        self.assertEqual(
+            encoded,
+            '{\n'
+            '  "foo": [\n'
+            '    1,\n'
+            '    2.5,\n'
+            '    true,\n'
+            '    null,\n'
+            '    "\\u0000\\u000b\\"a\'b"\n'
+            '  ],\n'
+            '  "bar": {\n'
+            '    "baz": "quux"\n'
+            '  }\n'
+            '}',
+        )
+        self.assertEqual(json.loads(encoded), obj)
+
+        # Values that agree with as_json=True are accepted.
+        self.assertEqual(
+            json5.dumps(
+                obj,
+                indent=2,
+                quote_keys=True,
+                trailing_commas=False,
+                allow_nan=False,
+                quote_style=json5.QuoteStyle.ALWAYS_DOUBLE,
+                as_json=True,
+            ),
+            encoded,
+        )
+
+        for nonfinite in (float('inf'), float('-inf'), float('nan')):
+            for val in (nonfinite, {nonfinite: 1}):
+                with self.subTest(val=val), self.assertRaises(ValueError):
+                    json5.dumps(val, as_json=True)
+
+    def test_as_json_rejects_conflicting_values(self):
+        for kwargs in (
+            {'allow_nan': True},
+            {'quote_keys': False},
+            {'trailing_commas': True},
+            {'quote_style': json5.QuoteStyle.PREFER_DOUBLE},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(
+                ValueError, 'as_json=True'
+            ):
+                json5.dumps({'foo': 1}, as_json=True, **kwargs)
 
     def test_strings_containing_backslashes_and_quotes(self):
         # Understanding how things are escaped in test of JSON5 strings

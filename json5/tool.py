@@ -60,11 +60,6 @@ def main(argv=None, host=None):
         except ValueError:
             pass
 
-    if args.as_json:
-        args.quote_keys = True
-        args.trailing_commas = False
-        args.quote_style = json5.QuoteStyle.ALWAYS_DOUBLE.value
-
     try:
         obj = json5.loads(inp, strict=args.strict)
     except ValueError as error:
@@ -77,8 +72,8 @@ def main(argv=None, host=None):
             indent=args.indent,
             quote_keys=args.quote_keys,
             trailing_commas=args.trailing_commas,
-            quote_style=QUOTE_STYLES[args.quote_style],
-            allow_nan=not args.as_json,
+            quote_style=QUOTE_STYLES.get(args.quote_style),
+            as_json=args.as_json,
         )
     except ValueError as error:
         host.print(str(error), file=host.stderr)
@@ -147,7 +142,7 @@ def _parse_args(host, argv):
     parser.add_argument(
         '--quote-keys',
         action='store_true',
-        default=False,
+        default=None,
         help='quote all object keys',
     )
     parser.add_argument(
@@ -160,7 +155,7 @@ def _parse_args(host, argv):
     parser.add_argument(
         '--trailing-commas',
         action='store_true',
-        default=True,
+        default=None,
         help='add commas after the last item in multi-line '
         'objects and arrays (this is the default)',
     )
@@ -187,7 +182,6 @@ def _parse_args(host, argv):
     parser.add_argument(
         '--quote-style',
         action='store',
-        default='always_double',
         choices=QUOTE_STYLES.keys(),
         help='Controls how strings are encoded. By default they are always '
         'double-quoted ("always_double")',

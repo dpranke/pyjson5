@@ -893,7 +893,7 @@ class TestDumps(unittest.TestCase):
         # message, not one with a stray ``f`` in it.
         with self.assertRaises(TypeError) as ctx:
             json5.dumps({(1, 2): 'x'})
-        self.assertEqual(str(ctx.exception), "Invalid key: (1, 2)")
+        self.assertEqual(str(ctx.exception), 'Invalid key: (1, 2)')
 
     def test_custom_numbers(self):
         # See https://github.com/dpranke/pyjson5/issues/57: we

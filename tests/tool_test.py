@@ -215,6 +215,16 @@ class ToolTest(unittest.TestCase):
     def test_read_from_stdin(self):
         self.check([], stdin='"foo"\n', out='"foo"\n')
 
+    def test_missing_input_file(self):
+        # A missing input file should print a clean error like parse
+        # errors do, not a traceback.
+        self.check(
+            ['missing.json5'],
+            returncode=1,
+            out='',
+            err="[Errno 2] No such file or directory: 'missing.json5'\n",
+        )
+        
     def test_read_from_a_file(self):
         files = {
             'foo.json5': '"foo"\n',

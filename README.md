@@ -58,8 +58,8 @@ release this as 1.0.
 * The implementation is based on recursive descent parsing and relies on the
   runtime stack for recursion; this means that really deeply nested data
   might trigger a `RecursionError`, but this doesn't seem to be a problem in
-  normal practice. If it is, please report it and I can raise the priority
-  of fixing this properly :).
+  normal practice. If it is, you may be able to work around this using
+  `sys.setrecursionlimit()`.
 
 * The implementation follows Python3's `json` implementation where
   possible. This means that the `encoding` method to `dump()` is
@@ -140,11 +140,13 @@ as possible. In particular, pay close attention to any tests that an AI tool
 may generate, and make sure you are not testing things that are already covered
 by other tests.
 
-You may disclose that the patch was made "with the help of AI" but don't
-have to. However, please don't mention which models or tools you used. It's
-not necessary, and at this time I think it's an inappropriate form of
-advertising (this stance may change in the future if it turns out that
-knowing which tool was used is actually important).
+You may disclose that the patch was made "with the help of AI", but you don't
+have to. However, please don't mention which models or tools you used in
+any commit messages. It's not necessary, and at this time I think it's an
+inappropriate form of advertising (this stance may change in the future if it
+turns out that knowing which tool was used is actually important). It is
+fine to mention what tools you used in comments on bugs and in the text
+of pull requests, though.
 
 If you used some sort of non-AI based tool to help with your change
 like a typechecker, a model checker, or a mutation tester, feel free to
@@ -268,20 +270,26 @@ to activate it.
 
 ## Version History / Release Notes:
 
-* Unreleased
-    * Encode float subclasses using their underlying values without calling
-      custom equality or float conversion methods.
-    * Preserve duck-typed mapping contents without testing their truth value.
-    * Preserve duck-typed array contents without testing their truth value.
-    * Honor explicit false-valued callable parsing hooks and default encoders
-      without testing their truth value.
-    * Match the standard library's concrete collection encoding by default,
-      including Python 3.15's built-in `frozendict`; add
-      `use_duck_typing=True` to retain structural mapping and sequence
-      detection.
-    * Add `as_json=True` to `dump()`, `dumps()`, and `JSON5Encoder` for
-      JSON-compliant output, and route `--as-json` in `json5.tool` through
-      it. Conflicting options, such as `quote_keys=False`, are rejected.
+* v0.18.0 (2026-12-28)
+    * Lots of minor bug fixes and spec compliance issues addressed; 47
+      commits from 16 different contributors!
+    * A number of the fixes had to do with handling various unicode edge
+      cases, particularly involving surrogates and escape sequences.
+    * In some cases, we just now do better type checking and callbacks are
+      a bit more robust.
+    * I *think* there are no significant backwards-incompatible changes,
+      but there certainly are some things that will now behave differently.
+      I'm mostly releasing this version now to try and see if this produces
+      more bug reports, before I try to release something as 1.0.
+    * I'm not sure if people are just randomly using AI agents to fuzz test
+      repos and find issues, or if these things are coming up because of
+      real-world issues being hit, but regardless, it's nice to get all
+      of these things being fixed :).
+    * A new `--as-json` flag was added to `dump()` and `dumps()`, to make
+      it clearer that you want the output to be JSON-compliant. In retrospect,
+      I'm not actually sure I want to encourage the use of this flag, because
+      you should probably just use `json.dump()` instead ...
+    * Python 3.15 is officially supported in a released version.
 
 * v0.17.3 (2026-10-09)
     * Bump the indirect dependency on `urllib3` to 2.8.0 to pick up a

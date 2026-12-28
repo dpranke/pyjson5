@@ -234,7 +234,7 @@ class ToolTest(unittest.TestCase):
             out='',
             err="[Errno 2] No such file or directory: 'missing.json5'\n",
         )
-        
+
     def test_read_from_a_file(self):
         files = {
             'foo.json5': '"foo"\n',

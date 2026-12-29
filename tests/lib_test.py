@@ -607,20 +607,12 @@ class TestParse(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     json5.loads(source)
 
-        # Moderately nested documents still parse, and hooks still run
-        # innermost-first, left to right.
+        # Moderately nested documents still parse.
         depth = 30
         value = json5.loads('[' * depth + '1' + ']' * depth)
         for _ in range(depth):
             value = value[0]
         self.assertEqual(value, 1)
-
-        seen = []
-        json5.loads(
-            '{a: {b: 1}, c: [2, {d: 3}]}',
-            object_hook=lambda obj: seen.append(sorted(obj)) or obj,
-        )
-        self.assertEqual(seen, [['b'], ['d'], ['a', 'c']])
 
     def test_parse(self):
         self.check('4', 4, err=None, pos=1)

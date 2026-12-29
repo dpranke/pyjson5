@@ -438,64 +438,38 @@ def _walk_ast(
     parse_int,
     parse_constant,
 ):
-    # Walk with an explicit stack rather than recursing once per nesting
-    # level, so converting an AST the parser accepted cannot exhaust
-    # the interpreter stack on its own. Children are visited left to
-    # right and dictify() runs after an object's values, exactly as the
-    # recursive walk did, so hook call order is unchanged.
-    stack = [(el, False)]
-    results = []
-    while stack:
-        node, expanded = stack.pop()
-        if node == 'None':
-            results.append(None)
-            continue
-        if node == 'True':
-            results.append(True)
-            continue
-        if node == 'False':
-            results.append(False)
-            continue
-        ty, v = node
-        if ty == 'number':
-            unsigned = v[1:] if v[:1] in ('-', '+') else v
-            if unsigned.startswith(('0x', '0X')):
-                results.append(parse_int(v))
-            elif '.' in v or 'e' in v or 'E' in v:
-                results.append(parse_float(v))
-            elif 'Infinity' in v or 'NaN' in v:
-                results.append(parse_constant(v))
-            else:
-                results.append(parse_int(v))
-        elif ty == 'string':
-            results.append(_join_surrogate_pairs(v))
-        elif ty == 'object':
-            if expanded:
-                count = len(v)
-                values = results[len(results) - count :] if count else []
-                del results[len(results) - count :]
-                pairs = [
-                    (_join_surrogate_pairs(key), val)
-                    for (key, _), val in zip(v, values)
-                ]
-                results.append(dictify(pairs))
-            else:
-                stack.append((node, True))
-                for _, val_expr in reversed(v):
-                    stack.append((val_expr, False))
-        elif ty == 'array':
-            if expanded:
-                count = len(v)
-                values = results[len(results) - count :] if count else []
-                del results[len(results) - count :]
-                results.append(list(values))
-            else:
-                stack.append((node, True))
-                for child in reversed(v):
-                    stack.append((child, False))
-        else:  # pragma: no cover
-            raise ValueError('unknown el: ' + node)
-    return results[0]
+    if el == 'None':
+        return None
+    if el == 'True':
+        return True
+    if el == 'False':
+        return False
+    ty, v = el
+    if ty == 'number':
+        unsigned = v[1:] if v[:1] in ('-', '+') else v
+        if unsigned.startswith(('0x', '0X')):
+            return parse_int(v)
+        if '.' in v or 'e' in v or 'E' in v:
+            return parse_float(v)
+        if 'Infinity' in v or 'NaN' in v:
+            return parse_constant(v)
+        return parse_int(v)
+    if ty == 'string':
+        return _join_surrogate_pairs(v)
+    if ty == 'object':
+        pairs = []
+        for key, val_expr in v:
+            val = _walk_ast(
+                val_expr, dictify, parse_float, parse_int, parse_constant
+            )
+            pairs.append((_join_surrogate_pairs(key), val))
+        return dictify(pairs)
+    if ty == 'array':
+        return [
+            _walk_ast(el, dictify, parse_float, parse_int, parse_constant)
+            for el in v
+        ]
+    raise ValueError('unknown el: ' + el)  # pragma: no cover
 
 
 def dump(

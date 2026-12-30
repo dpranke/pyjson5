@@ -591,9 +591,9 @@ class TestParse(unittest.TestCase):
 
     def test_parse_deeply_nested_document(self):
         # The generated parser recurses per nesting level, so a deeply
-        # nested document used to escape as RecursionError. parse()
-        # must report it in the error tuple and loads() as ValueError,
-        # like every other invalid document.
+        # nested document raises RecursionError. parse() reports that
+        # in its error tuple, while load() and loads() let the
+        # RecursionError propagate.
         for source in (
             '[' * 200 + '1' + ']' * 200,
             '{a:' * 200 + '1' + '}' * 200,
@@ -604,8 +604,10 @@ class TestParse(unittest.TestCase):
                 self.assertEqual(
                     error, 'Document is nested too deeply to parse'
                 )
-                with self.assertRaises(ValueError):
+                with self.assertRaises(RecursionError):
                     json5.loads(source)
+                with self.assertRaises(RecursionError):
+                    json5.load(io.StringIO(source))
 
         # Moderately nested documents still parse.
         depth = 30

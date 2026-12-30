@@ -191,6 +191,14 @@ class ToolTest(unittest.TestCase):
             out='',
             err='Empty strings are not legal JSON5\n',
         )
+        # A document nested too deeply is likewise a clean error, not
+        # a RecursionError traceback.
+        self.check(
+            ['-c', '[' * 200 + '1' + ']' * 200],
+            returncode=1,
+            out='',
+            err='Document is nested too deeply to parse\n',
+        )
 
     def test_quote_keys(self):
         self.check(

@@ -64,10 +64,12 @@ def main(argv=None, host=None):
         except ValueError:
             pass
 
-    try:
-        obj = json5.loads(inp, strict=args.strict)
-    except ValueError as error:
-        host.print(str(error), file=host.stderr)
+    # Use parse() rather than loads() so that a document nested too
+    # deeply is reported as a clean one-line error instead of a
+    # RecursionError traceback.
+    obj, err, _ = json5.parse(inp, strict=args.strict)
+    if err is not None:
+        host.print(err, file=host.stderr)
         return 1
 
     try:

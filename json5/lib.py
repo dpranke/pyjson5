@@ -166,12 +166,14 @@ def load(
         - `UnicodeDecodeError` if given a byte string that is not a
           legal UTF-8 document (or the equivalent, if using a different
           `encoding`). This matches the `json` module.
+        - `RecursionError` if the document is nested too deeply for
+          the parser to handle.
     """
 
     if start is not None:
         fp.seek(0)
     s = fp.read()
-    val, err, _ = parse(
+    val, err, _ = _parse(
         s,
         encoding=encoding,
         cls=cls,
@@ -241,9 +243,11 @@ def loads(
         - `UnicodeDecodeError` if given a byte string that is not a
           legal UTF-8 document (or the equivalent, if using a different
           `encoding`). This matches the `json` module.
+        - `RecursionError` if the document is nested too deeply for
+          the parser to handle.
     """
 
-    val, err, _ = parse(
+    val, err, _ = _parse(
         s=s,
         encoding=encoding,
         cls=cls,
@@ -316,7 +320,9 @@ def parse(
           `encoding`). This matches the `json` module.
 
     Note that this does *not* raise a `ValueError`; instead any error is
-    returned as the second value in the tuple.
+    returned as the second value in the tuple. A document nested too
+    deeply to parse is likewise reported in the tuple rather than
+    raising `RecursionError` (unlike `load()` and `loads()`).
 
     You can use this method to read in a series of values from a string
     `s` as follows:
@@ -340,6 +346,42 @@ def parse(
     [0, False, None, 4]
 
     """
+    try:
+        return _parse(
+            s,
+            encoding=encoding,
+            cls=cls,
+            object_hook=object_hook,
+            parse_float=parse_float,
+            parse_int=parse_int,
+            parse_constant=parse_constant,
+            strict=strict,
+            object_pairs_hook=object_pairs_hook,
+            allow_duplicate_keys=allow_duplicate_keys,
+            consume_trailing=consume_trailing,
+            start=start,
+        )
+    except RecursionError:
+        return None, 'Document is nested too deeply to parse', start or 0
+
+
+def _parse(
+    s: Union[str, bytes, bytearray],
+    *,
+    encoding: Optional[str] = None,
+    cls: Any = None,
+    object_hook: Optional[Callable[[Mapping[str, Any]], Any]] = None,
+    parse_float: Optional[Callable[[str], Any]] = None,
+    parse_int: Optional[Callable[[str], Any]] = None,
+    parse_constant: Optional[Callable[[str], Any]] = None,
+    strict: bool = True,
+    object_pairs_hook: Optional[
+        Callable[[Iterable[Tuple[str, Any]]], Any]
+    ] = None,
+    allow_duplicate_keys: bool = True,
+    consume_trailing: bool = True,
+    start: Optional[int] = None,
+) -> Union[Tuple[Any, None, int], Tuple[None, str, int]]:
     assert cls is None, 'Custom decoders are not supported'
 
     if isinstance(s, (bytes, bytearray)):
@@ -357,22 +399,17 @@ def parse(
     if not 0 <= start <= len(s):
         return None, f'Invalid start position {start}', 0
     parser = Parser(s, '<string>', pos=start)
-    try:
-        ast, err, pos = parser.parse(
-            global_vars={
-                '_strict': strict,
-                '_consume_trailing': consume_trailing,
-            }
-        )
-    except RecursionError:
-        # The generated parser recurses once per nesting level (through
-        # several combinator frames each time), so a document nested a
-        # few dozen levels deep exhausts the interpreter stack. Report
-        # that through the same error channel as every other invalid
-        # document instead of letting RecursionError escape: parse()
-        # promises an error tuple, loads() promises ValueError, and the
-        # CLI only handles ValueError.
-        return None, 'Document is nested too deeply to parse', start
+    # The generated parser recurses once per nesting level (through
+    # several combinator frames each time), so a document nested a few
+    # dozen levels deep exhausts the interpreter stack and raises
+    # RecursionError here. parse() catches that and reports it in its
+    # error tuple; load() and loads() let it propagate.
+    ast, err, pos = parser.parse(
+        global_vars={
+            '_strict': strict,
+            '_consume_trailing': consume_trailing,
+        }
+    )
     if err:
         return None, err, pos
 

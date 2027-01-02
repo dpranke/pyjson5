@@ -182,6 +182,40 @@ class TestLoads(unittest.TestCase):
         with self.assertRaises(UnicodeDecodeError):
             json5.load(io.BytesIO(b'\xff'))
 
+    def test_encoding_detection(self):
+        # Without an explicit encoding, bytes are decoded the way the
+        # `json` module decodes them: UTF-8/16/32 are detected from a
+        # BOM or the NUL pattern, not assumed to be UTF-8.
+        doc = '{"a": "\xe9", b: [1, 2,],}'
+        expected = {'a': '\xe9', 'b': [1, 2]}
+        for encoding in (
+            'utf-8',
+            'utf-8-sig',
+            'utf-16',
+            'utf-16-le',
+            'utf-16-be',
+            'utf-32',
+            'utf-32-le',
+            'utf-32-be',
+        ):
+            data = doc.encode(encoding)
+            with self.subTest(encoding=encoding):
+                self.assertEqual(json5.loads(data), expected)
+                self.assertEqual(json5.loads(bytearray(data)), expected)
+                self.assertEqual(json5.load(io.BytesIO(data)), expected)
+                value, err, _ = json5.parse(data)
+                self.assertIsNone(err)
+                self.assertEqual(value, expected)
+
+        # An explicit encoding still wins over detection, str input is
+        # untouched, and undecodable bytes still raise.
+        self.assertEqual(
+            json5.loads(doc.encode('utf-16'), encoding='utf-16'), expected
+        )
+        self.assertEqual(json5.loads(doc), expected)
+        with self.assertRaises(UnicodeDecodeError):
+            json5.loads(b'{"a": "\xff"}')
+
     def test_loads_input_types(self):
         # Match json.loads(): bytearray is decoded like bytes, and other
         # types are rejected instead of being parsed as a sequence of

@@ -14,6 +14,7 @@
 
 import builtins
 import enum
+import json
 import math
 import re
 import unicodedata
@@ -163,9 +164,10 @@ def load(
     Raises
         - `ValueError` if given an invalid document. This is different
           from the `json` module, which raises `json.JSONDecodeError`.
-        - `UnicodeDecodeError` if given a byte string that is not a
-          legal UTF-8 document (or the equivalent, if using a different
-          `encoding`). This matches the `json` module.
+        - `UnicodeDecodeError` if given a byte string that cannot be
+          decoded using `encoding`, or the encoding detected the same
+          way the `json` module detects it (UTF-8/16/32, with or
+          without a BOM) when `encoding` is not given.
         - `RecursionError` if the document is nested too deeply for
           the parser to handle.
     """
@@ -240,9 +242,10 @@ def loads(
     Raises
         - `ValueError` if given an invalid document. This is different
           from the `json` module, which raises `json.JSONDecodeError`.
-        - `UnicodeDecodeError` if given a byte string that is not a
-          legal UTF-8 document (or the equivalent, if using a different
-          `encoding`). This matches the `json` module.
+        - `UnicodeDecodeError` if given a byte string that cannot be
+          decoded using `encoding`, or the encoding detected the same
+          way the `json` module detects it (UTF-8/16/32, with or
+          without a BOM) when `encoding` is not given.
         - `RecursionError` if the document is nested too deeply for
           the parser to handle.
     """
@@ -315,9 +318,10 @@ def parse(
         hit an error.
 
     Raises:
-        - `UnicodeDecodeError` if given a byte string that is not a
-          legal UTF-8 document (or the equivalent, if using a different
-          `encoding`). This matches the `json` module.
+        - `UnicodeDecodeError` if given a byte string that cannot be
+          decoded using `encoding`, or the encoding detected the same
+          way the `json` module detects it (UTF-8/16/32, with or
+          without a BOM) when `encoding` is not given.
 
     Note that this does *not* raise a `ValueError`; instead any error is
     returned as the second value in the tuple. A document nested too
@@ -385,7 +389,10 @@ def _parse(
     assert cls is None, 'Custom decoders are not supported'
 
     if isinstance(s, (bytes, bytearray)):
-        encoding = encoding or 'utf-8'
+        # Match the `json` module: when no encoding is given, detect
+        # UTF-8/16/32 (with or without a BOM) instead of assuming UTF-8.
+        if encoding is None:
+            encoding = json.detect_encoding(bytes(s))
         s = bytes(s).decode(encoding)
     elif not isinstance(s, str):
         raise TypeError(
